@@ -23,6 +23,7 @@ input[type=color]{padding:4px;cursor:pointer}
 .pal{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:16px}
 .pal button{height:44px;border:0;border-radius:8px;cursor:pointer;font:600 14px Outfit,sans-serif;color:#fff;border-bottom:9px solid var(--a);background:var(--k);padding:0}
 .pal button[aria-pressed=true]{outline:3px solid #14161c;outline-offset:2px}
+.date button{border-bottom:0;background:var(--k);box-shadow:inset 0 0 0 1px #0003}.date{margin:0}
 .bar{position:fixed;right:0;bottom:0;width:min(460px,100%);background:#fff;border-top:1px solid #dcdee4;padding:12px 32px;display:flex;gap:10px}
 .bar button,.lien{font:700 16px Outfit,sans-serif;min-height:48px;border-radius:8px;border:2px solid var(--c);cursor:pointer;padding:0 16px;background:#fff;color:#14161c}
 #dl{flex:1;background:var(--c);color:var(--on)}
@@ -39,7 +40,8 @@ input[type=color]{padding:4px;cursor:pointer}
 <label>Sous-thème <small>(facultatif)</small><input id="sous" maxlength="60"></label>
 <label>Versets<input id="versets" maxlength="60"></label></fieldset>
 <fieldset><legend>Couleurs</legend><div class="pal" id="pal" role="group" aria-label="Couleurs proposées par mois"></div>
-<div class="duo"><label>Couleur globale<input type="color" id="c"></label><label>Couleur secondaire<input type="color" id="a"></label></div></fieldset>
+<div class="duo"><label>Couleur globale<input type="color" id="c"></label><label>Couleur secondaire<input type="color" id="a"></label></div>
+<label>Couleur de la date <small>(vive, pour attirer l'œil)</small><input type="color" id="dc"></label><div class="pal date" id="pald" role="group" aria-label="Couleurs vives pour la date"></div></fieldset>
 <fieldset><legend>Mandat et lieu</legend>
 <label>Thème du mandat<input id="mandat" maxlength="70"></label><label>Verset du mandat<input id="mverset" maxlength="40"></label>
 <label>Lieu <small>(2 lignes au maximum)</small><textarea id="lieu" maxlength="80"></textarea></label></fieldset>
@@ -51,10 +53,11 @@ input[type=color]{padding:4px;cursor:pointer}
 {
 const $=i=>document.getElementById(i), MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'],
  JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],
- // couleur globale et couleur secondaire proposées pour chaque mois
- PAL=[['#0A57C2','#FF9D0A'],['#A8123C','#FFC53D'],['#5B2A9D','#FFC928'],['#0B7A53','#FFC21A'],['#D0430C','#FFD45C'],['#00728A','#FFB81C'],['#1F5B34','#F2B705'],['#86207A','#FFB81C'],['#80451A','#FFC145'],['#C2255C','#FFD43B'],['#1D2C78','#FF9326'],['#B90F1B','#FFB30F']].map(p=>p.map(x=>x.toLowerCase())),
+ // pour chaque mois : couleur globale, couleur secondaire, couleur de la date
+ PAL=[['#0A57C2','#FF9D0A','#E3121B'],['#A8123C','#FFC53D','#1238C8'],['#5B2A9D','#FFC928','#E3121B'],['#0B7A53','#FFC21A','#E3121B'],['#D0430C','#FFD45C','#1238C8'],['#00728A','#FFB81C','#E3121B'],['#1F5B34','#F2B705','#E3121B'],['#86207A','#FFB81C','#E3121B'],['#80451A','#FFC145','#E3121B'],['#C2255C','#FFD43B','#1238C8'],['#1D2C78','#FF9326','#E3121B'],['#B90F1B','#FFB30F','#0B6B43']].map(p=>p.map(x=>x.toLowerCase())),
+ VIVES=[['Rouge','#e3121b'],['Orange','#ff5a00'],['Jaune','#ffd400'],['Vert','#0b6b43'],['Bleu','#1238c8'],['Noir','#101218']],
  // contenu affiché à la première ouverture
- DEF={date:'2027-01-05',heure:'18h30',theme:"L'Éternel,\nnotre guide en 2027",sous:'',versets:'Exode 23:20-33',c:PAL[0][0],a:PAL[0][1],mandat:'Levons-nous et bâtissons',mverset:'Néhémie 2:18',lieu:'Église des AD\nMaranatha Antenne Ville'},
+ DEF={date:'2027-01-05',heure:'18h30',theme:"L'Éternel,\nnotre guide en 2027",sous:'',versets:'Exode 23:20-33',c:PAL[0][0],a:PAL[0][1],dc:PAL[0][2],mandat:'Levons-nous et bâtissons',mverset:'Néhémie 2:18',lieu:'Église des AD\nMaranatha Antenne Ville'},
  CH=Object.keys(DEF), CLE='jad-priere', cv=$('cv'), x=cv.getContext('2d'), img={};
 const charge=s=>new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=ko;i.src=s});
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -85,26 +88,31 @@ function dessine(){
  bloc(v.a,80,656,920,262);const s=v.sous.trim();
  boite(v.theme,128,672,834,s?176:230,98,800,1.06,sa,1);if(s)boite(s,128,860,834,42,31,600,1.2,sa,1);
  bloc('#ffffff',80,918,920,78);boite(v.versets,128,922,834,70,35,700,1.1,cb,1);
- bloc('#ffffff',80,1018,920,122);x.fillStyle=enc;police(44,800);const j=jour+' '+String(d[2]).padStart(2,'0'),wj=x.measureText(j).width;x.fillText(j,128,1070);police(42,400);const m=mois+' '+an,wm=x.measureText(m).width;x.fillText(m,128,1116);
- const X=128+Math.max(wj,wm)+42;bloc(v.a,X,1044,4,70);boite(v.heure,X+46,1022,940-X,114,82,800,1.05,enc,1);
+ // date : jour en grand sur une couleur vive
+ const sd=contre(v.dc,enc), num=String(d[2]).padStart(2,'0'), m=mois+' '+an, trait=(Math.max(lum(v.a),lum(v.dc))+.05)/(Math.min(lum(v.a),lum(v.dc))+.05)>=1.8?v.a:sd;
+ bloc(v.dc,80,1014,920,130);x.fillStyle=sd;police(124,800);x.fillText(num,124,1123);let X=124+x.measureText(num).width+30;
+ police(50,800);x.fillText(jour,X,1072);let wt=x.measureText(jour).width;police(42,600);x.fillText(m,X,1120);wt=Math.max(wt,x.measureText(m).width);X+=wt+36;
+ bloc(trait,X,1040,6,78);boite(v.heure,X+40,1016,960-X-40,126,92,800,1.05,sd,1);
  bloc(v.c,0,1168,1080,182);police(25,700);x.fillStyle=ac;x.fillText('Thème du mandat',80,1214);
  boite(v.mandat,80,1222,530,66,43,800,1.08,sc,1);boite(v.mverset,80,1290,530,36,29,600,1.15,sc,1);
  const L=v.lieu.split('\n').slice(0,2).join('\n');bloc('#ffffff',642,1204,438,100);boite(L,672,1212,370,84,31,700,1.15,enc,1);
- document.querySelectorAll('#pal button').forEach((b,i)=>b.setAttribute('aria-pressed',PAL[i][0]===v.c&&PAL[i][1]===v.a));
+ document.querySelectorAll('#pal button').forEach((b,i)=>b.setAttribute('aria-pressed',PAL[i][0]===v.c&&PAL[i][1]===v.a));document.querySelectorAll('#pald button').forEach((b,i)=>b.setAttribute('aria-pressed',VIVES[i][1]===v.dc));
  return `priere-mensuelle-${mois.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}-${an}.png`}
 const dit=t=>{$('msg').textContent=t};
 const garde=()=>{try{localStorage.setItem(CLE,JSON.stringify(lire()))}catch{}};
 const png=()=>new Promise((ok,ko)=>cv.toBlob(b=>b?ok(b):ko(Error('image')),'image/png'));
 $('pal').innerHTML=PAL.map((p,i)=>`<button type="button" style="--k:${p[0]};--a:${p[1]}" title="${MOIS[i]}" aria-label="Couleurs de ${MOIS[i]}">${MOIS[i].slice(0,i==5||i==6?4:3)}</button>`).join('');
-$('pal').onclick=e=>{const i=[...$('pal').children].indexOf(e.target);if(i<0)return;[$('c').value,$('a').value]=PAL[i];dessine();garde()};
+$('pal').onclick=e=>{const i=[...$('pal').children].indexOf(e.target);if(i<0)return;[$('c').value,$('a').value,$('dc').value]=PAL[i];dessine();garde()};
+$('pald').innerHTML=VIVES.map(p=>`<button type="button" style="--k:${p[1]}" title="${p[0]}" aria-label="Date en ${p[0].toLowerCase()}"></button>`).join('');
+$('pald').onclick=e=>{const i=[...$('pald').children].indexOf(e.target);if(i<0)return;$('dc').value=VIVES[i][1];dessine();garde()};
 let dernier;
-$('f').oninput=e=>{if(e.target.id==='date'){const m=+$('date').value.split('-')[1];if(m&&m!==dernier){dernier=m;[$('c').value,$('a').value]=PAL[m-1]}}dessine();garde();dit('')};
+$('f').oninput=e=>{if(e.target.id==='date'){const m=+$('date').value.split('-')[1];if(m&&m!==dernier){dernier=m;[$('c').value,$('a').value,$('dc').value]=PAL[m-1]}}dessine();garde();dit('')};
 $('f').onsubmit=e=>e.preventDefault();
 $('dl').onclick=async()=>{try{const n=dessine(),u=URL.createObjectURL(await png()),l=document.createElement('a');l.href=u;l.download=n;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),9e3);dit('Image téléchargée : '+n)}catch{dit("Le téléchargement a échoué. Recharge la page et réessaie.")}};
 if(navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})){$('part').hidden=false;$('part').onclick=async()=>{try{const n=dessine();await navigator.share({files:[new File([await png()],n,{type:'image/png'})]})}catch(e){if(e.name!=='AbortError')dit("Le partage a échoué. Télécharge l'image à la place.")}}}
 $('copier').onclick=async()=>{const u=location.href.split('#')[0]+'#'+encodeURIComponent(JSON.stringify(lire()));try{await navigator.clipboard.writeText(u);dit('Lien copié. Il ouvre cette affiche déjà remplie.')}catch{location.hash=u.split('#')[1];dit("Copie le lien dans la barre d'adresse.")}};
 let sur=0;$('raz').onclick=()=>{if(!sur){sur=1;$('raz').textContent='Confirmer la réinitialisation';setTimeout(()=>{sur=0;$('raz').textContent='Tout réinitialiser'},4e3);return}sur=0;$('raz').textContent='Tout réinitialiser';ecrire(DEF);dernier=1;dessine();garde();dit('Affiche réinitialisée.')};
-function ouvre(){ecrire(DEF);let o;try{o=location.hash.length>1?JSON.parse(decodeURIComponent(location.hash.slice(1))):JSON.parse(localStorage.getItem(CLE))}catch{}if(o&&typeof o==='object')ecrire(o);dernier=+$('date').value.split('-')[1];dessine()}
+function ouvre(){ecrire(DEF);let o;try{o=location.hash.length>1?JSON.parse(decodeURIComponent(location.hash.slice(1))):JSON.parse(localStorage.getItem(CLE))}catch{}if(o&&typeof o==='object')ecrire(o);dernier=+$('date').value.split('-')[1];if(o&&!o.dc&&dernier)$('dc').value=PAL[dernier-1][2];dessine()}
 addEventListener('hashchange',ouvre);ouvre();
 charge('eglise.jpg').then(i=>{img.e=i;dessine()});charge('logo.png').then(i=>{img.l=i;dessine()});
 Promise.all([400,600,700,800].map(p=>document.fonts.load(p+' 40px Outfit','Éè'))).then(dessine,dessine);
