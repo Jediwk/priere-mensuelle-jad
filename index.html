@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Affiche prière mensuelle JAD</title><meta name="robots" content="noindex"><link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--c:#0a57c2;--on:#fff;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#14161c;font:16px/1.5 Outfit,system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);min-height:100vh}
+.vue{background:var(--c);padding:32px;position:sticky;top:0;height:100vh;display:grid;place-items:center}
+canvas{display:block;max-width:100%;max-height:calc(100vh - 64px);box-shadow:0 18px 50px #0006}
+form{padding:32px 32px 120px}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+form>p{margin:0 0 24px;color:#50545f}
+fieldset{border:0;border-top:1px solid #dcdee4;margin:0;padding:20px 0 24px}legend{float:left;width:100%;font-weight:700;font-size:19px;margin-bottom:12px}legend+*{clear:both}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:14px}label small{font-weight:400;color:#5d616c;font-size:14px}
+input,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;padding:10px 12px;min-height:46px;border:1px solid #a6aab5;border-radius:8px;background:#fff;color:inherit}
+textarea{resize:vertical;min-height:84px}
+input[type=color]{padding:4px;cursor:pointer}
+:focus-visible{outline:3px solid #14161c;outline-offset:2px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:16px}
+.pal button{height:44px;border:0;border-radius:8px;cursor:pointer;font:600 14px Outfit,sans-serif;color:#fff;border-bottom:9px solid var(--a);background:var(--k);padding:0}
+.pal button[aria-pressed=true]{outline:3px solid #14161c;outline-offset:2px}
+.bar{position:fixed;right:0;bottom:0;width:min(460px,100%);background:#fff;border-top:1px solid #dcdee4;padding:12px 32px;display:flex;gap:10px}
+.bar button,.lien{font:700 16px Outfit,sans-serif;min-height:48px;border-radius:8px;border:2px solid var(--c);cursor:pointer;padding:0 16px;background:#fff;color:#14161c}
+#dl{flex:1;background:var(--c);color:var(--on)}
+.outils{display:flex;flex-wrap:wrap;gap:10px;padding-top:20px;border-top:1px solid #dcdee4}.lien{border-color:#a6aab5;font-weight:600}
+#msg{margin:12px 0 0;min-height:24px;font-weight:600}
+@media(max-width:860px){main{display:block}.vue{position:static;height:auto;padding:20px 16px}canvas{max-height:none;width:min(100%,460px);height:auto}form{padding:24px 16px 110px;max-width:600px;margin:auto}.bar{width:100%;padding:10px 16px}}
+</style></head><body><main>
+<div class="vue"><canvas id="cv" width="2363" height="2953" role="img" aria-label="Aperçu de l'affiche"></canvas></div>
+<form id="f" autocomplete="off">
+<h1>Affiche prière mensuelle</h1><p>Remplis les champs, l'affiche se met à jour, puis télécharge l'image.</p>
+<fieldset><legend>Date</legend><div class="duo"><label>Jour de la prière<input type="date" id="date" required></label><label>Heure<input id="heure" maxlength="8"></label></div></fieldset>
+<fieldset><legend>Thème du mois</legend>
+<label>Thème <small>(Entrée pour aller à la ligne)</small><textarea id="theme" maxlength="140"></textarea></label>
+<label>Sous-thème <small>(facultatif)</small><input id="sous" maxlength="60"></label>
+<label>Versets<input id="versets" maxlength="60"></label></fieldset>
+<fieldset><legend>Couleurs</legend><div class="pal" id="pal" role="group" aria-label="Couleurs proposées par mois"></div>
+<div class="duo"><label>Couleur globale<input type="color" id="c"></label><label>Couleur secondaire<input type="color" id="a"></label></div></fieldset>
+<fieldset><legend>Mandat et lieu</legend>
+<label>Thème du mandat<input id="mandat" maxlength="70"></label><label>Verset du mandat<input id="mverset" maxlength="40"></label>
+<label>Lieu <small>(2 lignes au maximum)</small><textarea id="lieu" maxlength="80"></textarea></label></fieldset>
+<div class="outils"><button type="button" class="lien" id="copier">Copier le lien de cette affiche</button><button type="button" class="lien" id="raz">Tout réinitialiser</button></div>
+<p id="msg" role="status"></p>
+<div class="bar"><button type="button" id="dl">Télécharger l'image</button><button type="button" id="part" hidden>Partager</button></div>
+</form></main>
+<script>
+{
+const $=i=>document.getElementById(i), MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'],
+ JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],
+ // couleur globale et couleur secondaire proposées pour chaque mois
+ PAL=[['#0A57C2','#FF9D0A'],['#A8123C','#FFC53D'],['#5B2A9D','#FFC928'],['#0B7A53','#FFC21A'],['#D0430C','#FFD45C'],['#00728A','#FFB81C'],['#1F5B34','#F2B705'],['#86207A','#FFB81C'],['#80451A','#FFC145'],['#C2255C','#FFD43B'],['#1D2C78','#FF9326'],['#B90F1B','#FFB30F']].map(p=>p.map(x=>x.toLowerCase())),
+ // contenu affiché à la première ouverture
+ DEF={date:'2027-01-05',heure:'18h30',theme:"L'Éternel,\nnotre guide en 2027",sous:'',versets:'Exode 23:20-33',c:PAL[0][0],a:PAL[0][1],mandat:'Levons-nous et bâtissons',mverset:'Néhémie 2:18',lieu:'Église des AD\nMaranatha Antenne Ville'},
+ CH=Object.keys(DEF), CLE='jad-priere', cv=$('cv'), x=cv.getContext('2d'), img={};
+const charge=s=>new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=ko;i.src=s});
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(h,p,t)=>'rgb('+rgb(h).map((v,i)=>Math.round(v*p+rgb(t)[i]*(1-p)))+')';
+const lum=h=>{const[r,g,b]=rgb(h).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
+const contre=(h,fonce)=>1.05/(lum(h)+.05)>=3?'#ffffff':fonce;
+const lire=()=>Object.fromEntries(CH.map(k=>[k,$(k).value]));
+const ecrire=o=>CH.forEach(k=>{if(typeof o[k]==='string')$(k).value=o[k]});
+const police=(t,p)=>{x.font=`${p} ${t}px Outfit, sans-serif`;if('letterSpacing' in x)x.letterSpacing=(-t*(p>700?.035:.012))+'px'};
+const nb=s=>s.replace(/ ([!?:;»])/g,'\u00a0$1');
+function lignes(txt,w){const r=[];for(const l of nb(txt).split('\n')){let c='';for(const m of l.trim().split(/ +/)){const t=c?c+' '+m:m;if(c&&x.measureText(t).width>w){r.push(c);c=m}else c=t}if(c)r.push(c)}return r}
+// écrit un texte dans une boîte, en réduisant la taille jusqu'à ce qu'il tienne
+function boite(txt,X,Y,w,h,max,p,il,coul,centre){let t=max,L;for(;;t--){police(t,p);L=lignes(txt,w);if(t<=16||(L.length*t*il<=h&&L.every(l=>x.measureText(l).width<=w)))break}
+ x.fillStyle=coul;const H=L.length*t*il,y0=Y+(centre?(h-H)/2:0);L.forEach((l,i)=>x.fillText(l,X,y0+i*t*il+t*(il/2+.35)));return y0+H}
+const bloc=(c,X,Y,w,h)=>{x.fillStyle=c;x.fillRect(X,Y,w,h)};
+function dessine(){
+ const v=lire(), d=/^(\d+)-(\d+)-(\d+)$/.exec(v.date)?v.date.split('-').map(Number):DEF.date.split('-').map(Number), jour=JOURS[new Date(d[0],d[1]-1,d[2]).getDay()], mois=MOIS[d[1]-1], an=d[0];
+ const enc=mix(v.c,.25,'#0b0c12'), sc=contre(v.c,enc), sa=lum(v.a)>.22?enc:'#ffffff', cb=1.05/(lum(v.c)+.05)>=3?v.c:enc, ac=(Math.max(lum(v.a),lum(v.c))+.05)/(Math.min(lum(v.a),lum(v.c))+.05)>=2.4?v.a:sc;
+ document.documentElement.style.setProperty('--c',v.c);document.documentElement.style.setProperty('--on',sc);
+ x.setTransform(cv.width/1080,0,0,cv.height/1350,0,0);x.textBaseline='alphabetic';x.textAlign='left';
+ bloc(mix(v.c,.05,'#ffffff'),0,0,1080,1350);
+ if(img.e){const h=1180,w=h*img.e.width/img.e.height;x.globalAlpha=.19;x.drawImage(img.e,-(w-1080)*.6,0,w,h);x.globalAlpha=1}
+ if(img.l){const h=138;x.drawImage(img.l,80,46,h*img.l.width/img.l.height,h)}
+ police(46,800);x.textAlign='right';x.fillStyle=cb;x.fillText(an,1000,118);x.textAlign='left';
+ bloc(v.c,80,218,920,352);x.fillStyle=sc;police(184,800);x.fillText('Prière',126,386);police(144,800);x.fillText('Mensuelle',128,520);
+ police(46,800);const tw=x.measureText(mois).width+62;x.save();x.translate(1034-tw/2,292);x.rotate(.105);x.fillStyle=v.a;x.beginPath();x.moveTo(-tw/2+15,-43);for(const[a,b,c,e]of[[tw/2,-43,tw/2,43],[tw/2,43,-tw/2,43],[-tw/2,43,-tw/2,-43],[-tw/2,-43,tw/2,-43]])x.arcTo(a,b,c,e,15);x.closePath();x.fill();x.fillStyle=sa;x.textAlign='center';x.fillText(mois,0,16);x.restore();
+ bloc(enc,80,606,250,50);police(29,700);x.fillStyle='#ffffff';x.fillText('Thème du mois',106,641);
+ bloc(v.a,80,656,920,262);const s=v.sous.trim();
+ boite(v.theme,128,672,834,s?176:230,98,800,1.06,sa,1);if(s)boite(s,128,860,834,42,31,600,1.2,sa,1);
+ bloc('#ffffff',80,918,920,78);boite(v.versets,128,922,834,70,35,700,1.1,cb,1);
+ bloc('#ffffff',80,1018,920,122);x.fillStyle=enc;police(44,800);const j=jour+' '+String(d[2]).padStart(2,'0'),wj=x.measureText(j).width;x.fillText(j,128,1070);police(42,400);const m=mois+' '+an,wm=x.measureText(m).width;x.fillText(m,128,1116);
+ const X=128+Math.max(wj,wm)+42;bloc(v.a,X,1044,4,70);boite(v.heure,X+46,1022,940-X,114,82,800,1.05,enc,1);
+ bloc(v.c,0,1168,1080,182);police(25,700);x.fillStyle=ac;x.fillText('Thème du mandat',80,1214);
+ boite(v.mandat,80,1222,530,66,43,800,1.08,sc,1);boite(v.mverset,80,1290,530,36,29,600,1.15,sc,1);
+ const L=v.lieu.split('\n').slice(0,2).join('\n');bloc('#ffffff',642,1204,438,100);boite(L,672,1212,370,84,31,700,1.15,enc,1);
+ document.querySelectorAll('#pal button').forEach((b,i)=>b.setAttribute('aria-pressed',PAL[i][0]===v.c&&PAL[i][1]===v.a));
+ return `priere-mensuelle-${mois.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}-${an}.png`}
+const dit=t=>{$('msg').textContent=t};
+const garde=()=>{try{localStorage.setItem(CLE,JSON.stringify(lire()))}catch{}};
+const png=()=>new Promise((ok,ko)=>cv.toBlob(b=>b?ok(b):ko(Error('image')),'image/png'));
+$('pal').innerHTML=PAL.map((p,i)=>`<button type="button" style="--k:${p[0]};--a:${p[1]}" title="${MOIS[i]}" aria-label="Couleurs de ${MOIS[i]}">${MOIS[i].slice(0,i==5||i==6?4:3)}</button>`).join('');
+$('pal').onclick=e=>{const i=[...$('pal').children].indexOf(e.target);if(i<0)return;[$('c').value,$('a').value]=PAL[i];dessine();garde()};
+let dernier;
+$('f').oninput=e=>{if(e.target.id==='date'){const m=+$('date').value.split('-')[1];if(m&&m!==dernier){dernier=m;[$('c').value,$('a').value]=PAL[m-1]}}dessine();garde();dit('')};
+$('f').onsubmit=e=>e.preventDefault();
+$('dl').onclick=async()=>{try{const n=dessine(),u=URL.createObjectURL(await png()),l=document.createElement('a');l.href=u;l.download=n;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),9e3);dit('Image téléchargée : '+n)}catch{dit("Le téléchargement a échoué. Recharge la page et réessaie.")}};
+if(navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})){$('part').hidden=false;$('part').onclick=async()=>{try{const n=dessine();await navigator.share({files:[new File([await png()],n,{type:'image/png'})]})}catch(e){if(e.name!=='AbortError')dit("Le partage a échoué. Télécharge l'image à la place.")}}}
+$('copier').onclick=async()=>{const u=location.href.split('#')[0]+'#'+encodeURIComponent(JSON.stringify(lire()));try{await navigator.clipboard.writeText(u);dit('Lien copié. Il ouvre cette affiche déjà remplie.')}catch{location.hash=u.split('#')[1];dit("Copie le lien dans la barre d'adresse.")}};
+let sur=0;$('raz').onclick=()=>{if(!sur){sur=1;$('raz').textContent='Confirmer la réinitialisation';setTimeout(()=>{sur=0;$('raz').textContent='Tout réinitialiser'},4e3);return}sur=0;$('raz').textContent='Tout réinitialiser';ecrire(DEF);dernier=1;dessine();garde();dit('Affiche réinitialisée.')};
+function ouvre(){ecrire(DEF);let o;try{o=location.hash.length>1?JSON.parse(decodeURIComponent(location.hash.slice(1))):JSON.parse(localStorage.getItem(CLE))}catch{}if(o&&typeof o==='object')ecrire(o);dernier=+$('date').value.split('-')[1];dessine()}
+addEventListener('hashchange',ouvre);ouvre();
+charge('eglise.jpg').then(i=>{img.e=i;dessine()});charge('logo.png').then(i=>{img.l=i;dessine()});
+Promise.all([400,600,700,800].map(p=>document.fonts.load(p+' 40px Outfit','Éè'))).then(dessine,dessine);
+}
+</script></body></html>
